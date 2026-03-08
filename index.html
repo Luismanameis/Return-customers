@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SURUKA — Return Customer Growth</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F5F2EB;
+    --ink: #0D0D0D;
+    --red: #D62B2B;
+    --green: #1A7A4A;
+    --gold: #C9A84C;
+    --muted: #8A8578;
+    --line: rgba(13,13,13,0.1);
+    --card: #FFFFFF;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    padding: 60px 60px 80px;
+    position: relative;
+    overflow-x: hidden;
+  }
+
+  /* grain */
+  body::after {
+    content: '';
+    position: fixed; inset: 0; pointer-events: none; z-index: 100;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    opacity: 0.04; mix-blend-mode: multiply;
+  }
+
+  /* ─── HEADER ─── */
+  .header {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 28px;
+    margin-bottom: 50px;
+    opacity: 0; animation: rise 0.7s cubic-bezier(0.16,1,0.3,1) 0.1s forwards;
+  }
+  .header-left {}
+  .brand {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.1rem; letter-spacing: 0.25em;
+    color: var(--red); margin-bottom: 10px;
+  }
+  .headline {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 4.2rem; line-height: 0.9; letter-spacing: -1px;
+    color: var(--ink);
+  }
+  .headline span { color: var(--red); }
+  .header-right {
+    text-align: right; padding-top: 10px;
+  }
+  .avg-block {
+    background: var(--ink);
+    color: var(--bg);
+    padding: 18px 28px;
+    display: inline-block;
+  }
+  .avg-label {
+    font-size: 10px; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--muted); font-weight: 500;
+    filter: invert(1) sepia(1) saturate(0) brightness(2);
+    margin-bottom: 4px;
+  }
+  .avg-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.2rem; line-height: 1; letter-spacing: -1px;
+    color: #F5F2EB;
+  }
+  .avg-sub { font-size: 11px; color: rgba(245,242,235,0.5); margin-top: 3px; letter-spacing: 0.1em; }
+
+  /* ─── MAIN CHART AREA ─── */
+  .chart-section {
+    opacity: 0; animation: rise 0.7s cubic-bezier(0.16,1,0.3,1) 0.25s forwards;
+  }
+
+  /* ─── YEAR BARS ─── */
+  .bars-wrap {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 16px;
+    align-items: end;
+    height: 420px;
+    position: relative;
+    padding: 0 0 0 0;
+    margin-bottom: 0;
+  }
+
+  /* horizontal grid lines */
+  .grid-lines {
+    position: absolute; inset: 0;
+    pointer-events: none;
+  }
+  .grid-line {
+    position: absolute; left: 0; right: 0;
+    height: 1px; background: var(--line);
+  }
+  .grid-line-label {
+    position: absolute; left: -44px;
+    font-size: 10px; color: var(--muted);
+    font-weight: 500; letter-spacing: 0.05em;
+    transform: translateY(50%);
+    bottom: 0;
+  }
+
+  .bar-col {
+    display: flex; flex-direction: column; align-items: center;
+    height: 100%; justify-content: flex-end;
+    position: relative; z-index: 1;
+  }
+
+  .bar-outer {
+    width: 100%;
+    position: relative;
+    border-radius: 3px 3px 0 0;
+    overflow: visible;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+  }
+  .bar-outer:hover { transform: translateY(-4px); }
+  .bar-outer:hover .bar-tooltip { opacity: 1; transform: translateY(0); }
+
+  .bar-fill {
+    width: 100%;
+    border-radius: 3px 3px 0 0;
+    position: relative;
+    transform-origin: bottom;
+    transform: scaleY(0);
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* bar colors by state */
+  .bar-fill.below-avg { background: #C8C4BC; }
+  .bar-fill.near-avg  { background: var(--gold); }
+  .bar-fill.above-avg { background: var(--green); }
+  .bar-fill.peak      {
+    background: linear-gradient(180deg, var(--red) 0%, #A01E1E 100%);
+  }
+
+  /* average line */
+  .avg-line {
+    position: absolute; left: 0; right: 0;
+    height: 2px;
+    background: var(--ink);
+    z-index: 10;
+    pointer-events: none;
+  }
+  .avg-line::before {
+    content: 'AVG 29.4%';
+    position: absolute; right: 0; top: -18px;
+    font-size: 9px; font-weight: 700; letter-spacing: 0.15em;
+    color: var(--ink); background: var(--bg); padding: 0 6px;
+  }
+  .avg-line-dash {
+    position: absolute; left: 0; right: 0;
+    border-top: 2px dashed rgba(13,13,13,0.25);
+    z-index: 10; pointer-events: none;
+  }
+
+  /* pct label on bar */
+  .bar-pct {
+    position: absolute; top: -36px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem; letter-spacing: 0.05em;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.4s ease 0.7s;
+  }
+
+  /* delta badge */
+  .bar-delta {
+    position: absolute; top: -62px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px; font-weight: 700; letter-spacing: 0.05em;
+    padding: 2px 7px; border-radius: 20px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.4s ease 0.8s;
+  }
+  .delta-up { background: rgba(26,122,74,0.12); color: var(--green); }
+  .delta-down { background: rgba(214,43,43,0.1); color: var(--red); }
+  .delta-flat { background: rgba(201,168,76,0.15); color: var(--gold); }
+
+  .bar-year {
+    margin-top: 12px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.5rem; letter-spacing: 0.1em;
+    color: var(--ink);
+  }
+  .bar-sublabel {
+    font-size: 9px; color: var(--muted); letter-spacing: 0.15em;
+    text-transform: uppercase; margin-top: 2px; text-align: center;
+  }
+
+  /* tooltip */
+  .bar-tooltip {
+    position: absolute; top: -110px; left: 50%;
+    transform: translateX(-50%) translateY(6px);
+    background: var(--ink); color: var(--bg);
+    padding: 10px 14px; border-radius: 4px;
+    font-size: 12px; font-weight: 500;
+    white-space: nowrap; z-index: 20;
+    opacity: 0;
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+  }
+  .bar-tooltip::after {
+    content: '';
+    position: absolute; top: 100%; left: 50%;
+    transform: translateX(-50%);
+    border: 6px solid transparent;
+    border-top-color: var(--ink);
+  }
+  .tooltip-pct { font-family: 'Bebas Neue', sans-serif; font-size: 1.5rem; display: block; }
+  .tooltip-year { font-size: 10px; color: rgba(245,242,235,0.6); letter-spacing: 0.15em; }
+
+  /* ─── BOTTOM X AXIS ─── */
+  .x-axis {
+    height: 1px; background: var(--ink);
+    margin-bottom: 0;
+  }
+
+  /* ─── INSIGHT STRIP ─── */
+  .insights {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin-top: 40px;
+    opacity: 0; animation: rise 0.7s cubic-bezier(0.16,1,0.3,1) 0.45s forwards;
+  }
+  .insight-card {
+    background: var(--card);
+    padding: 22px 24px;
+    border-left: 3px solid transparent;
+    position: relative; overflow: hidden;
+  }
+  .insight-card.i-red { border-color: var(--red); }
+  .insight-card.i-green { border-color: var(--green); }
+  .insight-card.i-gold { border-color: var(--gold); }
+  .insight-card.i-ink { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+  .insight-label {
+    font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted); font-weight: 600; margin-bottom: 8px;
+  }
+  .insight-card.i-ink .insight-label { color: rgba(245,242,235,0.5); }
+  .insight-val {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.4rem; letter-spacing: -0.5px; line-height: 1;
+  }
+  .insight-card.i-red .insight-val { color: var(--red); }
+  .insight-card.i-green .insight-val { color: var(--green); }
+  .insight-card.i-gold .insight-val { color: var(--gold); }
+  .insight-card.i-ink .insight-val { color: var(--bg); }
+  .insight-sub { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+  .insight-card.i-ink .insight-sub { color: rgba(245,242,235,0.5); }
+
+  /* ─── TREND LINE SVG ─── */
+  .trend-section {
+    margin-top: 40px;
+    background: var(--ink);
+    padding: 36px 40px 28px;
+    position: relative; overflow: hidden;
+    opacity: 0; animation: rise 0.7s cubic-bezier(0.16,1,0.3,1) 0.6s forwards;
+  }
+  .trend-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem; letter-spacing: 0.25em; color: rgba(245,242,235,0.4);
+    margin-bottom: 24px; text-transform: uppercase;
+  }
+  .trend-svg-wrap { position: relative; }
+  svg.trend { width: 100%; height: 160px; overflow: visible; }
+  .trend-path {
+    fill: none; stroke: var(--red); stroke-width: 2.5;
+    stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 1000;
+    stroke-dashoffset: 1000;
+    animation: drawLine 1.8s cubic-bezier(0.16,1,0.3,1) 0.8s forwards;
+  }
+  .trend-area {
+    fill: url(#areaGrad);
+    opacity: 0;
+    animation: fadeIn 0.5s ease 2s forwards;
+  }
+  @keyframes drawLine {
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes fadeIn { to { opacity: 1; } }
+  .trend-dot {
+    fill: var(--red); r: 4;
+    opacity: 0; animation: fadeIn 0.3s ease forwards;
+  }
+  .trend-dot-label {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 13px; fill: rgba(245,242,235,0.9);
+  }
+  .trend-year-label {
+    font-size: 10px; fill: rgba(245,242,235,0.35); letter-spacing: 0.1em;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .trend-peak-line {
+    stroke: rgba(245,242,235,0.1); stroke-width: 1; stroke-dasharray: 4 4;
+  }
+
+  /* ─── FOOTER ─── */
+  .footer {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 40px; padding-top: 20px;
+    border-top: 1px solid var(--line);
+    font-size: 10px; color: var(--muted); letter-spacing: 0.15em;
+    opacity: 0; animation: rise 0.5s ease 0.8s forwards;
+  }
+
+  /* ─── ANIMATIONS ─── */
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── HEADER ─── -->
+<div class="header">
+  <div class="header-left">
+    <div class="brand">SURUKA · CUSTOMER INTELLIGENCE</div>
+    <div class="headline">RETURN<br>CUSTOMER<br><span>GROWTH</span></div>
+    <div style="margin-top:16px; font-size:13px; color:var(--muted); max-width:340px; line-height:1.6;">
+      Year-by-year trajectory of returning customers as a percentage of total buyers — 2021 through 2026.
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="avg-block">
+      <div class="avg-label">6-Year Average</div>
+      <div class="avg-val">29.4%</div>
+      <div class="avg-sub">RETURN CUSTOMER RATE</div>
+    </div>
+  </div>
+</div>
+
+<!-- ─── BAR CHART ─── -->
+<div class="chart-section">
+  <div style="position:relative; padding-left: 48px;">
+    <!-- Grid -->
+    <div class="grid-lines" id="gridLines"></div>
+
+    <!-- Average dashed line (positioned by JS) -->
+    <div class="avg-line-dash" id="avgLine"></div>
+    <div class="avg-line" id="avgSolid"></div>
+
+    <div class="bars-wrap" id="barsWrap">
+      <!-- bars injected by JS -->
+    </div>
+
+    <div class="x-axis"></div>
+  </div>
+</div>
+
+<!-- ─── INSIGHT CARDS ─── -->
+<div class="insights">
+  <div class="insight-card i-red">
+    <div class="insight-label">Peak Year</div>
+    <div class="insight-val">2026</div>
+    <div class="insight-sub">52.7% — highest on record. Up +78.9% vs 5yr avg.</div>
+  </div>
+  <div class="insight-card i-green">
+    <div class="insight-label">Total Growth (2021→2026)</div>
+    <div class="insight-val">+163%</div>
+    <div class="insight-sub">From 20.0% to 52.7% over 5 years.</div>
+  </div>
+  <div class="insight-card i-gold">
+    <div class="insight-label">Biggest Single-Year Jump</div>
+    <div class="insight-val">+20.7pp</div>
+    <div class="insight-sub">2025 → 2026: 32.0% to 52.7%</div>
+  </div>
+  <div class="insight-card i-ink">
+    <div class="insight-label">2026 vs Average</div>
+    <div class="insight-val">+23.3pp</div>
+    <div class="insight-sub">52.7% vs 29.4% avg — 79% above historical mean.</div>
+  </div>
+</div>
+
+<!-- ─── TREND LINE ─── -->
+<div class="trend-section">
+  <div class="trend-title">Trajectory Line — Return Customer % Over Time</div>
+  <div class="trend-svg-wrap">
+    <svg class="trend" id="trendSvg" viewBox="0 0 900 160" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#D62B2B" stop-opacity="0.25"/>
+          <stop offset="100%" stop-color="#D62B2B" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <!-- rendered by JS -->
+    </svg>
+  </div>
+</div>
+
+<!-- ─── FOOTER ─── -->
+<div class="footer">
+  <span>SURUKA ANALYTICS · RETURN CUSTOMER REPORT</span>
+  <span>DATA: AVG + 2021–2026 · 7 DATA POINTS</span>
+  <span>GENERATED MARCH 2026</span>
+</div>
+
+<script>
+  const data = [
+    { year: 'AVG',  pct: 29.4, label: 'All-Time Avg' },
+    { year: '2021', pct: 20.0, label: 'Return Customers' },
+    { year: '2022', pct: 22.5, label: 'Return Customers' },
+    { year: '2023', pct: 23.4, label: 'Return Customers' },
+    { year: '2024', pct: 25.7, label: 'Return Customers' },
+    { year: '2025', pct: 32.0, label: 'Return Customers' },
+    { year: '2026', pct: 52.7, label: 'Return Customers' },
+  ];
+
+  // Exclude AVG from bars (show years only)
+  const years = data.filter(d => d.year !== 'AVG');
+  const avg = 29.4;
+  const maxPct = 55;
+  const CHART_HEIGHT = 420;
+  const LABEL_AREA = 70; // space below bars for year labels
+
+  function getColor(d) {
+    if (d.year === '2026') return 'peak';
+    if (d.pct >= avg) return 'above-avg';
+    if (d.pct >= avg * 0.85) return 'near-avg';
+    return 'below-avg';
+  }
+
+  function barHeight(pct) {
+    return Math.round((pct / maxPct) * (CHART_HEIGHT - LABEL_AREA));
+  }
+
+  function delta(i) {
+    if (i === 0) return null;
+    const diff = (years[i].pct - years[i-1].pct).toFixed(1);
+    const sign = diff > 0 ? '+' : '';
+    return { text: sign + diff + 'pp', cls: diff > 0 ? 'delta-up' : 'delta-down' };
+  }
+
+  // Build grid lines
+  const gridWrap = document.getElementById('gridLines');
+  const gridVals = [10, 20, 30, 40, 50];
+  gridVals.forEach(v => {
+    const pct_pos = 100 - (v / maxPct * 100);
+    const line = document.createElement('div');
+    line.className = 'grid-line';
+    line.style.bottom = (v / maxPct * (CHART_HEIGHT - LABEL_AREA)) + 'px';
+    line.innerHTML = `<span class="grid-line-label">${v}%</span>`;
+    gridWrap.appendChild(line);
+  });
+
+  // Avg line position
+  const avgPx = (avg / maxPct) * (CHART_HEIGHT - LABEL_AREA);
+  document.getElementById('avgLine').style.bottom = avgPx + 'px';
+  document.getElementById('avgSolid').style.bottom = avgPx + 'px';
+
+  // Build bars
+  const wrap = document.getElementById('barsWrap');
+  wrap.style.height = CHART_HEIGHT + 'px';
+
+  years.forEach((d, i) => {
+    const h = barHeight(d.pct);
+    const colorClass = getColor(d);
+    const dl = delta(i);
+    const col = document.createElement('div');
+    col.className = 'bar-col';
+    col.innerHTML = `
+      <div class="bar-outer" style="height:${h}px;">
+        ${dl ? `<div class="bar-delta ${dl.cls}">${dl.text}</div>` : ''}
+        <div class="bar-pct" style="color:${colorClass === 'peak' ? 'var(--red)' : colorClass === 'above-avg' ? 'var(--green)' : colorClass === 'near-avg' ? 'var(--gold)' : 'var(--ink)'}">${d.pct}%</div>
+        <div class="bar-fill ${colorClass}" style="height:100%;"></div>
+        <div class="bar-tooltip">
+          <span class="tooltip-pct">${d.pct}%</span>
+          <span class="tooltip-year">RETURN CUSTOMERS · ${d.year}</span>
+        </div>
+      </div>
+      <div class="bar-year">${d.year}</div>
+      <div class="bar-sublabel">Return</div>
+    `;
+    wrap.appendChild(col);
+  });
+
+  // Animate bars in on load
+  setTimeout(() => {
+    document.querySelectorAll('.bar-fill').forEach((el, i) => {
+      setTimeout(() => {
+        el.style.transform = 'scaleY(1)';
+      }, i * 100);
+    });
+    document.querySelectorAll('.bar-pct').forEach((el, i) => {
+      setTimeout(() => { el.style.opacity = 1; }, i * 100 + 600);
+    });
+    document.querySelectorAll('.bar-delta').forEach((el, i) => {
+      setTimeout(() => { el.style.opacity = 1; }, i * 100 + 700);
+    });
+  }, 300);
+
+  // ─── TREND SVG ───
+  const svg = document.getElementById('trendSvg');
+  const W = 900, H = 160, PAD = 60, TOP = 20, BOT = 40;
+  const plotH = H - TOP - BOT;
+  const plotW = W - PAD * 2;
+  const minY = 15, maxY = 58;
+
+  function tx(i) { return PAD + (i / (years.length - 1)) * plotW; }
+  function ty(pct) { return TOP + plotH - ((pct - minY) / (maxY - minY)) * plotH; }
+
+  // Area path
+  let areaD = `M ${tx(0)} ${ty(years[0].pct)}`;
+  years.forEach((d, i) => { if(i>0) areaD += ` L ${tx(i)} ${ty(d.pct)}`; });
+  areaD += ` L ${tx(years.length-1)} ${TOP+plotH} L ${tx(0)} ${TOP+plotH} Z`;
+
+  const area = document.createElementNS('http://www.w3.org/2000/svg','path');
+  area.setAttribute('class','trend-area');
+  area.setAttribute('d', areaD);
+  svg.appendChild(area);
+
+  // Line path
+  let lineD = `M ${tx(0)} ${ty(years[0].pct)}`;
+  years.forEach((d, i) => { if(i>0) lineD += ` L ${tx(i)} ${ty(d.pct)}`; });
+  const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+  path.setAttribute('class','trend-path');
+  path.setAttribute('d', lineD);
+  svg.appendChild(path);
+
+  // Avg reference line
+  const avgY = ty(avg);
+  const avgRef = document.createElementNS('http://www.w3.org/2000/svg','line');
+  avgRef.setAttribute('x1', PAD); avgRef.setAttribute('x2', W - PAD);
+  avgRef.setAttribute('y1', avgY); avgRef.setAttribute('y2', avgY);
+  avgRef.setAttribute('class','trend-peak-line');
+  svg.appendChild(avgRef);
+
+  // Dots + labels
+  years.forEach((d, i) => {
+    const x = tx(i), y = ty(d.pct);
+    const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx', x); circle.setAttribute('cy', y); circle.setAttribute('r', i === years.length-1 ? 6 : 4);
+    circle.setAttribute('class','trend-dot');
+    circle.style.animationDelay = (1.5 + i * 0.1) + 's';
+    svg.appendChild(circle);
+
+    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x', x); lbl.setAttribute('y', y - 12);
+    lbl.setAttribute('text-anchor','middle');
+    lbl.setAttribute('class','trend-dot-label');
+    lbl.setAttribute('opacity','0');
+    lbl.textContent = d.pct + '%';
+    lbl.style.animation = `fadeIn 0.3s ease ${1.5 + i * 0.1}s forwards`;
+    svg.appendChild(lbl);
+
+    const yearLbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+    yearLbl.setAttribute('x', x); yearLbl.setAttribute('y', H - 8);
+    yearLbl.setAttribute('text-anchor','middle');
+    yearLbl.setAttribute('class','trend-year-label');
+    yearLbl.textContent = d.year;
+    svg.appendChild(yearLbl);
+  });
+
+  // Avg label on trend
+  const avgTxt = document.createElementNS('http://www.w3.org/2000/svg','text');
+  avgTxt.setAttribute('x', W - PAD + 4); avgTxt.setAttribute('y', avgY + 4);
+  avgTxt.setAttribute('class','trend-year-label');
+  avgTxt.setAttribute('fill','rgba(245,242,235,0.4)');
+  avgTxt.setAttribute('font-size','9');
+  avgTxt.textContent = 'AVG';
+  svg.appendChild(avgTxt);
+</script>
+</body>
+</html>
